@@ -1,0 +1,16 @@
+<svg width="88" height="109" viewBox="0 0 88 109" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_f_4378_52124)">
+<path fill-rule="evenodd" clip-rule="evenodd" d="M47.4155 57.416V42.416C47.4155 39.656 45.1755 37.416 42.4155 37.416C39.6555 37.416 37.4155 39.656 37.4155 42.416V67.416L30.6422 65.1593C28.6655 64.4993 26.4855 65.016 25.0089 66.4893C22.7189 68.7793 22.8922 72.536 25.3755 74.6093L38.8922 85.8727C40.0955 86.8693 41.6055 87.416 43.1622 87.416H58.1955C61.5589 87.416 64.3922 84.9127 64.8122 81.576L66.6222 67.0993C67.0655 63.5493 64.6289 60.286 61.1022 59.696L47.4155 57.416Z" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M56.4367 58.92C61.11 54.9467 64.0833 49.0333 64.0833 42.4167C64.0833 30.45 54.3833 20.75 42.4167 20.75C30.45 20.75 20.75 30.45 20.75 42.4167C20.75 52.66 27.8667 61.22 37.4167 63.48" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<path fill-rule="evenodd" clip-rule="evenodd" d="M75.0625 35.1649V77.4163C75.0625 81.0982 72.0777 84.083 68.3958 84.083H21.7292C18.0473 84.083 15.0625 81.0982 15.0625 77.4163V35.1649C15.0625 34.4483 15.178 33.7365 15.4046 33.0567L16.8763 28.6415C17.7838 25.9192 20.3314 24.083 23.2009 24.083H66.9242C69.7938 24.083 72.3414 25.9192 73.2488 28.6415L74.7205 33.0567C74.9471 33.7365 75.0625 34.4483 75.0625 35.1649Z" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M75.0625 35.7497H15.0625" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M33.3965 49.083C33.3965 55.5263 38.6198 60.7497 45.0632 60.7497C51.5065 60.7497 56.7298 55.5263 56.7298 49.083" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<defs>
+<filter id="filter0_f_4378_52124" x="-14.4375" y="-5.41699" width="119" height="119" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="9.75" result="effect1_foregroundBlur_4378_52124"/>
+</filter>
+</defs>
+</svg>

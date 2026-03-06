@@ -1,0 +1,1714 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+    provider = "prisma-client-js"
+    output   = "../src/generated/prisma"
+}
+
+datasource db {
+    provider = "postgresql"
+    // NOTE: When using mysql or sqlserver, uncomment the @db.Text annotations in model Account below
+    // Further reading:
+    // https://next-auth.js.org/adapters/prisma#create-the-prisma-schema
+    // https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#string
+    url      = env("DATABASE_URL")
+}
+
+// ===== ENUMS =====
+
+enum Role {
+    ADMIN
+    BRAND_MANAGER
+}
+
+enum AdminPermissionType {
+    DASHBOARD_VIEW
+    BRAND_MANAGEMENT
+    USER_ANALYTICS
+    TECHNOLOGY_CONTROL
+    TECHNOLOGY_MANAGEMENT
+    BILLING_REVENUE
+    API_MANAGEMENT
+    SYSTEM_LOGS
+    SECURITY_CENTER
+    PLATFORM_SETTINGS
+    SUPPORT_CENTER
+    USER_MANAGEMENT
+}
+
+enum UserPermissionType {
+    VIEW_PRODUCTS
+    EDIT_PRODUCTS
+    VIEW_BILLING
+    EDIT_BILLING
+    VIEW_TEAM
+    EDIT_TEAM
+    VIEW_ANALYTICS
+    EDIT_ANALYTICS
+    VIEW_SETTINGS
+    EDIT_SETTINGS
+}
+
+enum SubscriptionStatus {
+    ACTIVE
+    EXPIRED
+    DISABLED
+    INACTIVE
+}
+
+enum PackageType {
+    FREEMIUM
+    MIX_N_MATCH
+    BASIC_PAID
+    SKIN_ANALYSIS_SIMULATION
+    SKIN_ANALYSIS_SIMULATION_HALF_ANNUAL
+    ANNUAL_PREMIUM
+}
+
+enum DurationType {
+    DAYS
+    WEEKS
+    MONTHS
+    YEARS
+}
+
+enum CycleType {
+    ONE_TIME
+    MONTHLY
+    HALF_ANNUAL
+    ANNUAL
+}
+
+enum ResetFrequency {
+    NEVER
+    MONTHLY
+    QUARTERLY
+    HALF_ANNUAL
+    ANNUAL
+}
+
+enum TicketStatus {
+    OPEN
+    IN_PROGRESS
+    ANSWERED
+    CLOSED
+}
+
+enum TicketSenderType {
+    USER
+    ADMIN
+}
+
+enum Priority {
+    CRITICAL
+    HIGH
+    MEDIUM
+    LOW
+}
+
+enum TicketCategory {
+    TECHNICAL
+    BILLING
+    INTEGRATION
+    AI_PERFORMANCE
+    FEATURE_REQUEST
+    OTHER
+}
+
+enum TeamRole {
+    OWNER
+    ADMIN
+    MEMBER
+    VIEWER
+}
+
+enum InvitationStatus {
+    PENDING
+    ACCEPTED
+    DECLINED
+    EXPIRED
+}
+
+enum CompanySize {
+    SMALL_1_50
+    MEDIUM_51_200
+    LARGE_201_500
+    ENTERPRISE_500_PLUS
+}
+
+enum BusinessType {
+    RETAILER
+    BRAND
+    DISTRIBUTOR
+    AGENCY
+    OTHER
+}
+
+enum EcommercePlatform {
+    SHOPIFY
+    WOOCOMMERCE
+    OPENCART
+    MAGENTO
+    IOS
+    ANDROID
+    OTHERS
+}
+
+enum AuditLogType {
+    SECURITY
+    ACTIVITY
+    SYSTEM
+    API_CALLS
+    OTHER
+}
+
+// ===== MODELS =====
+
+// Necessary for Next auth
+model Account {
+    id                       String  @id @default(cuid())
+    userId                   String
+    type                     String
+    provider                 String
+    providerAccountId        String
+    refresh_token            String? // @db.Text
+    access_token             String? // @db.Text
+    expires_at               Int?
+    token_type               String?
+    scope                    String?
+    id_token                 String? // @db.Text
+    session_state            String?
+    user                     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+    refresh_token_expires_in Int?
+
+    @@unique([provider, providerAccountId])
+}
+
+model Session {
+    id           String   @id @default(cuid())
+    sessionToken String   @unique
+    userId       String
+    expires      DateTime
+    user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+    id            String    @id @default(uuid())
+    name          String
+    email         String    @unique
+    emailVerified DateTime?
+    image         String?
+    accounts      Account[]
+    sessions      Session[]
+    password      String?
+    role          Role      @default(BRAND_MANAGER)
+    createdAt     DateTime  @default(now())
+
+    updatedAt     DateTime  @updatedAt
+
+    // Profile fields
+    bio           String?
+    timezone      String    @default("utc")
+
+    // Tambahan field untuk registrasi bisnis
+    companyName  String?
+    phone        String?
+    industry     String?
+    country      String?
+    consultation Boolean @default(false)
+    
+    // NEW FIELDS untuk step-by-step registration
+    firstName        String?
+    lastName         String?
+    companySize      CompanySize?
+    businessType     BusinessType?
+    businessLocation String?
+    ecommercePlatform EcommercePlatform?
+    platformNotes   String?
+    agreeToTerms     Boolean @default(false)
+    receiveUpdates   Boolean @default(false)
+
+    twoFactorEnabled         Boolean          @default(false) // Apakah user mengaktifkan 2FA personal
+    loginNotificationEnabled Boolean          @default(true) // Apakah user ingin notifikasi login
+    
+    // Notification preferences
+    emailNotifications       Boolean          @default(true) // Receive notifications via email
+    pushNotifications        Boolean          @default(true) // Receive push notifications in browser
+    salesAlerts             Boolean          @default(true) // Get notified about new sales and orders
+    weeklyReports           Boolean          @default(true) // Receive weekly performance reports
+    lowStockAlerts          Boolean          @default(true) // Get notified when products are running low
+    
+    // Detailed notification settings
+    emailApiAlerts          Boolean          @default(true) // API alerts via email
+    emailUsageAlerts        Boolean          @default(true) // Usage alerts via email
+    emailBillingAlerts      Boolean          @default(true) // Billing alerts via email
+    emailSecurityAlerts     Boolean          @default(true) // Security alerts via email
+    emailProductUpdates     Boolean          @default(false) // Product updates via email
+    emailMarketing          Boolean          @default(false) // Marketing emails
+    
+    pushApiAlerts           Boolean          @default(true) // API alerts via push
+    pushUsageAlerts         Boolean          @default(false) // Usage alerts via push
+    pushBillingAlerts       Boolean          @default(true) // Billing alerts via push
+    pushSecurityAlerts      Boolean          @default(true) // Security alerts via push
+    
+    // Webhook settings
+    webhookEnabled          Boolean          @default(false) // Enable webhook notifications
+    webhookUrl              String?          // Webhook URL
+    webhookEvents           String[]         @default([]) // Array of webhook event types
+    
+    // Appearance preferences
+    theme                   String           @default("system") // light, dark, system
+    accentColor            String           @default("#3B82F6") // Hex color code
+    compactMode            Boolean          @default(false) // Use compact layout
+    
+    // Integration settings
+    integrations           UserIntegration[]
+    brand                    Brand?
+    Subscription             Subscription[]
+    Billing                  Billing[]
+    supportTickets           SupportTicket[]
+    supportMessages          SupportMessage[] @relation("UserSupportMessages")
+    teams                    TeamUser[] @relation("UserTeams")
+    teamInvitations          TeamInvitation[] // 👈 Team invitations sent by this user
+    invitedToTeams           TeamUser[] @relation("TeamUserInvitedBy") // 👈 Teams where user was invited
+    auditLogs                AuditLog[]
+    permissions              Permission[]
+    twoFactorTokens          TwoFactorToken[] // relasi balik 2FA
+    ipWhitelists             IpWhitelist[]
+    customPlans              ServicePlan[] // 👈 Custom plans owned by user
+    updatedCommonSettings    CommonTechnologySettings[] // 👈 Common settings updated by user
+    updatedLocalization      PlatformLocalization[] // 👈 Localization settings updated by user
+    updatedBranding          PlatformBranding[] // 👈 Branding settings updated by user
+    updatedNotifications     PlatformNotifications[] // 👈 Notification settings updated by user
+    notifications            Notification[] // 👈 User notifications
+    adminPermissions         AdminPermission[] // 👈 Admin permissions for this user
+    userPermissions          UserPermission[] // 👈 User permissions for this user
+    grantedAdminPermissions  AdminPermission[] @relation("AdminPermissionGrantedBy") // 👈 Admin permissions granted by this user
+    grantedUserPermissions   UserPermission[] @relation("UserPermissionGrantedBy") // 👈 User permissions granted by this user
+    contactResponses         Contact[] @relation("ContactResponder") // 👈 Contact forms responded by this user
+}
+
+model Brand {
+    id          String   @id @default(uuid())
+    name        String   @unique
+    slug        String   @unique
+    description String?
+    logo        String?
+    website     String?
+    brandColor  String?  @default("#3B82F6") // Default blue color
+    userId      String   @unique
+    teamId      String?  // If brand belongs to a team
+    isActive    Boolean  @default(true)
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+    team         Team?         @relation("BrandTeam", fields: [teamId], references: [id])
+    teams        Team[]        @relation("TeamBrands")
+    ipWhitelists IpWhitelist[]
+    auditLogs    AuditLog[]    // Relation untuk tracking API calls
+}
+
+model VerificationToken {
+    identifier String
+    token      String   @unique
+    expires    DateTime
+
+    @@unique([identifier, token])
+}
+
+model PasswordResetToken {
+    identifier String
+    token      String   @unique
+    expires    DateTime
+
+    @@unique([identifier, token])
+}
+
+// ===== Subscribe System =====
+
+model ServicePlan {
+    id           String             @id @default(uuid())
+    number       Int?               @default(autoincrement())
+    name         String             @unique
+    description  String?
+    price        Int
+    requestLimit Int?
+    custom       Boolean            @default(false) // 👈 Custom plan flag
+    ownerId      String?            // 👈 Owner of custom plan
+    createdAt    DateTime           @default(now())
+    
+    // Tambahan untuk paket baru
+    packageType        PackageType     @default(FREEMIUM)
+    duration           Int             @default(30) // dalam hari
+    durationType       DurationType    @default(DAYS)
+    maxAdmins          Int             @default(1)
+    maxSKUs            Int             @default(10)
+    maxTryons          Int             @default(1000)
+    maxAnalysis        Int?            // untuk skin analysis
+    maxSimulations     Int?            // untuk skin simulation
+    maxSkinScans       Int?            // untuk skin scans
+    maxFaceAnalysis    Int?            // untuk face analysis
+    maxLicenses        Int?            // untuk skin analysis/simulation
+    maxRecommendations Int?            // per concern
+    languages          String[]        @default(["English"])
+    isAddonEnabled     Boolean         @default(false)
+    addonPrice         Int?            // harga per addon
+    cycleType          CycleType       @default(ONE_TIME)
+    resetFrequency     ResetFrequency? // untuk paket bulanan
+    
+    planGroups   PlanFeatureGroup[]
+    planCategories PlanFeatureCategory[]
+    planFeatures   PlanFeature[]
+    planSubFeatures PlanSubFeature[]
+    planOptions    PlanOption[]
+    planVariants   PlanVariant[]
+    Subscription Subscription[]
+    owner        User?              @relation(fields: [ownerId], references: [id])
+    addons       PlanAddon[]
+}
+
+// Level 1: Main Category (Virtual Try-on, Skin Analysis, etc.)
+model FeatureGroup {
+    id           String             @id @default(uuid())
+    name         String // "Virtual Try-on", "Skin Analysis"
+    key          String             @unique // "virtual_try_on", "skin_analysis"
+    price        Int                @default(0) // 👈 Price per feature group
+    isAvailable  Boolean            @default(true)
+    description  String?
+    createdAt    DateTime           @default(now())
+    categories   FeatureCategory[] // One-to-many with categories
+    plans        PlanFeatureGroup[]
+    FeatureUsage FeatureUsage[]
+    usageLogs    UsageLog[] // Usage logging
+    dailyUsages  DailyUsage[] // Daily aggregated usage
+    conversionRates ConversionRate[] // Conversion rate tracking
+}
+
+// Level 2: Sub Category (Makeup, Accessories, etc.)
+model FeatureCategory {
+    id          String   @id @default(uuid())
+    name        String
+    key         String   @unique
+    groupId     String
+    isAvailable Boolean  @default(true) // Admin control
+    description String?
+    createdAt   DateTime @default(now())
+
+    group      FeatureGroup        @relation(fields: [groupId], references: [id])
+    features   Feature[]
+    userUsages UserCategoryUsage[] // User control
+    usageLogs  UsageLog[] // Usage logging
+    plans      PlanFeatureCategory[] // Plan relations
+}
+
+// Level 3: Specific Feature (Lips, Eyes, Sun Glasses, etc.)
+model Feature {
+    id               String   @id @default(uuid())
+    number           Int?     @default(autoincrement())
+    name             String
+    categoryId       String
+    key              String   @unique
+    isAvailable      Boolean  @default(true) // Admin control
+    isAvailableBrand Boolean  @default(true) // Brand control
+    createdAt        DateTime @default(now())
+    
+    // 👈 Tambahan untuk kontrol granular
+    maxTryons        Int?            // limit tryons untuk feature ini
+    maxSKUs          Int?            // limit SKUs untuk feature ini
+    maxUniqueUsers   Int?            // limit unique users untuk feature ini
+
+    category    FeatureCategory    @relation(fields: [categoryId], references: [id])
+    subFeatures SubFeature[]
+    userUsages  UserFeatureUsage[] // 👈 User control
+    usageLogs   UsageLog[] // Usage logging
+    plans       PlanFeature[] // Plan relations
+}
+
+// Level 4: Detailed Feature (Lip Color, Lip Liner, etc.)
+model SubFeature {
+    id              String   @id @default(uuid())
+    name            String
+    key             String   @unique
+    description     String?
+    isAvailableBrand Boolean @default(true)
+    isAvailable     Boolean  @default(true)
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+    
+    // 👈 Tambahan untuk kontrol granular
+    maxTryons        Int?            // limit tryons untuk subfeature ini
+    maxSKUs          Int?            // limit SKUs untuk subfeature ini
+    maxUniqueUsers   Int?            // limit unique users untuk subfeature ini
+    
+    featureId       String
+    feature         Feature  @relation(fields: [featureId], references: [id], onDelete: Cascade)
+    options         Option[] // Add options relation
+    userUsages      UserSubFeatureUsage[] // Add user usage relation
+    plans           PlanSubFeature[] // Plan relations
+}
+
+// Model untuk Option (sub dari SubFeature)
+model Option {
+    id              String   @id @default(uuid())
+    name            String
+    key             String   @unique
+    description     String?
+    isAvailableBrand Boolean @default(true)
+    isAvailable     Boolean  @default(true)
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+    
+    // 👈 Tambahan untuk kontrol granular
+    maxTryons        Int?            // limit tryons untuk option ini
+    maxSKUs          Int?            // limit SKUs untuk option ini
+    maxUniqueUsers   Int?            // limit unique users untuk option ini
+    
+    subFeatureId    String
+    subFeature      SubFeature @relation(fields: [subFeatureId], references: [id], onDelete: Cascade)
+    variants        Variant[] // Add variants relation
+    userUsages      UserOptionUsage[] // Add user usage relation
+    plans           PlanOption[] // Plan relations
+}
+
+// Model untuk Variant (sub dari Option)
+model Variant {
+    id              String   @id @default(uuid())
+    name            String
+    key             String   @unique
+    description     String?
+    isAvailableBrand Boolean @default(true)
+    isAvailable     Boolean  @default(true)
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+    
+    // 👈 Tambahan untuk kontrol granular
+    maxTryons        Int?            // limit tryons untuk variant ini
+    maxSKUs          Int?            // limit SKUs untuk variant ini
+    maxUniqueUsers   Int?            // limit unique users untuk variant ini
+    
+    optionId        String
+    option          Option   @relation(fields: [optionId], references: [id], onDelete: Cascade)
+    userUsages      UserVariantUsage[] // Add user usage relation
+    plans           PlanVariant[] // Plan relations
+}
+
+model PlanFeatureGroup {
+    id           String       @id @default(uuid())
+    planId       String
+    groupId      String
+    isEnabled    Boolean      @default(true)
+    requestLimit Int?
+    isUnlimited  Boolean      @default(false)
+    value        String?
+    
+    // Tambahan untuk kontrol granular
+    maxSKUs            Int?
+    maxTryons          Int?
+    maxAnalysis        Int?
+    maxSimulations     Int?
+    maxSkinScans       Int?
+    maxFaceAnalysis    Int?
+    maxSimulatedFacialZones Int?
+    maxFacialSimulations    Int?
+    maxLicenses        Int?
+    maxRecommendations Int?
+    maxLooks           Int?            // untuk shop the look
+    maxUniqueUsers     Int?            // untuk find the look
+    maxProductCategories       Int?    // Number of Product Categories
+    maxFoundationProducts      Int?    // Number of foundation products Integration for recommendation
+    maxProductIntegrations     Int?    // Number of Products Integration for recommendation
+    isAddon            Boolean         @default(false)
+    addonPrice         Int?
+    
+    // Feature toggles (On/Off)
+    skincareRecommendationEnabled      Boolean @default(false)
+    skinScoresEnabled                  Boolean @default(false)
+    skinReportStorageEnabled           Boolean @default(false)
+    clientProfileStorageEnabled        Boolean @default(false)
+    faceReportStorageEnabled           Boolean @default(false)
+    makeupRecommendationEnabled        Boolean @default(false)
+    accessoriesRecommendationEnabled   Boolean @default(false)
+    perfumeRecommendationEnabled       Boolean @default(false)
+    completeLooksRecommendationEnabled Boolean @default(false)
+    reportGenerationEnabled            Boolean @default(false)
+    
+    plan         ServicePlan  @relation(fields: [planId], references: [id])
+    group        FeatureGroup @relation(fields: [groupId], references: [id])
+
+    @@unique([planId, groupId])
+}
+
+// Model untuk menghubungkan plan dengan feature categories
+model PlanFeatureCategory {
+    id           String       @id @default(uuid())
+    planId       String
+    categoryId   String
+    isEnabled    Boolean      @default(true)
+    requestLimit Int?
+    isUnlimited  Boolean      @default(false)
+    value        String?
+    
+    // Tambahan untuk kontrol granular
+    maxSKUs            Int?
+    maxTryons          Int?
+    maxAnalysis        Int?
+    maxSimulations     Int?
+    maxSkinScans       Int?
+    maxFaceAnalysis    Int?
+    maxSimulatedFacialZones Int?
+    maxFacialSimulations    Int?
+    maxLicenses        Int?
+    maxRecommendations Int?
+    maxLooks           Int?
+    maxUniqueUsers     Int?
+    maxProductCategories       Int?    // Number of Product Categories
+    maxFoundationProducts      Int?    // Number of foundation products Integration for recommendation
+    maxProductIntegrations     Int?    // Number of Products Integration for recommendation
+    isAddon            Boolean         @default(false)
+    addonPrice         Int?
+    
+    // Feature toggles (On/Off)
+    skincareRecommendationEnabled      Boolean @default(false)
+    skinScoresEnabled                  Boolean @default(false)
+    skinReportStorageEnabled           Boolean @default(false)
+    clientProfileStorageEnabled        Boolean @default(false)
+    faceReportStorageEnabled           Boolean @default(false)
+    makeupRecommendationEnabled        Boolean @default(false)
+    accessoriesRecommendationEnabled   Boolean @default(false)
+    perfumeRecommendationEnabled       Boolean @default(false)
+    completeLooksRecommendationEnabled Boolean @default(false)
+    reportGenerationEnabled            Boolean @default(false)
+    
+    plan         ServicePlan  @relation(fields: [planId], references: [id])
+    category     FeatureCategory @relation(fields: [categoryId], references: [id])
+
+    @@unique([planId, categoryId])
+}
+
+// Model untuk menghubungkan plan dengan features
+model PlanFeature {
+    id           String       @id @default(uuid())
+    planId       String
+    featureId    String
+    isEnabled    Boolean      @default(true)
+    requestLimit Int?
+    isUnlimited  Boolean      @default(false)
+    value        String?
+    
+    // Tambahan untuk kontrol granular
+    maxSKUs            Int?
+    maxTryons          Int?
+    maxAnalysis        Int?
+    maxSimulations     Int?
+    maxSkinScans       Int?
+    maxFaceAnalysis    Int?
+    maxSimulatedFacialZones Int?
+    maxFacialSimulations    Int?
+    maxLicenses        Int?
+    maxRecommendations Int?
+    maxLooks           Int?
+    maxUniqueUsers     Int?
+    maxProductCategories       Int?    // Number of Product Categories
+    maxFoundationProducts      Int?    // Number of foundation products Integration for recommendation
+    maxProductIntegrations     Int?    // Number of Products Integration for recommendation
+    isAddon            Boolean         @default(false)
+    addonPrice         Int?
+    
+    // Feature toggles (On/Off)
+    skincareRecommendationEnabled      Boolean @default(false)
+    skinScoresEnabled                  Boolean @default(false)
+    skinReportStorageEnabled           Boolean @default(false)
+    clientProfileStorageEnabled        Boolean @default(false)
+    faceReportStorageEnabled           Boolean @default(false)
+    makeupRecommendationEnabled        Boolean @default(false)
+    accessoriesRecommendationEnabled   Boolean @default(false)
+    perfumeRecommendationEnabled       Boolean @default(false)
+    completeLooksRecommendationEnabled Boolean @default(false)
+    reportGenerationEnabled            Boolean @default(false)
+    
+    plan         ServicePlan  @relation(fields: [planId], references: [id])
+    feature      Feature      @relation(fields: [featureId], references: [id])
+
+    @@unique([planId, featureId])
+}
+
+// Model untuk menghubungkan plan dengan sub features
+model PlanSubFeature {
+    id           String       @id @default(uuid())
+    planId       String
+    subFeatureId String
+    isEnabled    Boolean      @default(true)
+    requestLimit Int?
+    isUnlimited  Boolean      @default(false)
+    value        String?
+    
+    // Tambahan untuk kontrol granular
+    maxSKUs            Int?
+    maxTryons          Int?
+    maxAnalysis        Int?
+    maxSimulations     Int?
+    maxSkinScans       Int?
+    maxFaceAnalysis    Int?
+    maxSimulatedFacialZones Int?
+    maxFacialSimulations    Int?
+    maxLicenses        Int?
+    maxRecommendations Int?
+    maxLooks           Int?
+    maxUniqueUsers     Int?
+    maxProductCategories       Int?    // Number of Product Categories
+    maxFoundationProducts      Int?    // Number of foundation products Integration for recommendation
+    maxProductIntegrations     Int?    // Number of Products Integration for recommendation
+    isAddon            Boolean         @default(false)
+    addonPrice         Int?
+    
+    // Feature toggles (On/Off)
+    skincareRecommendationEnabled      Boolean @default(false)
+    skinScoresEnabled                  Boolean @default(false)
+    skinReportStorageEnabled           Boolean @default(false)
+    clientProfileStorageEnabled        Boolean @default(false)
+    faceReportStorageEnabled           Boolean @default(false)
+    makeupRecommendationEnabled        Boolean @default(false)
+    accessoriesRecommendationEnabled   Boolean @default(false)
+    perfumeRecommendationEnabled       Boolean @default(false)
+    completeLooksRecommendationEnabled Boolean @default(false)
+    reportGenerationEnabled            Boolean @default(false)
+    
+    plan         ServicePlan  @relation(fields: [planId], references: [id])
+    subFeature   SubFeature   @relation(fields: [subFeatureId], references: [id])
+
+    @@unique([planId, subFeatureId])
+}
+
+// Model untuk menghubungkan plan dengan options
+model PlanOption {
+    id           String       @id @default(uuid())
+    planId       String
+    optionId     String
+    isEnabled    Boolean      @default(true)
+    requestLimit Int?
+    isUnlimited  Boolean      @default(false)
+    value        String?
+    
+    // Tambahan untuk kontrol granular
+    maxSKUs            Int?
+    maxTryons          Int?
+    maxAnalysis        Int?
+    maxSimulations     Int?
+    maxSkinScans       Int?
+    maxFaceAnalysis    Int?
+    maxSimulatedFacialZones Int?
+    maxFacialSimulations    Int?
+    maxLicenses        Int?
+    maxRecommendations Int?
+    maxLooks           Int?
+    maxUniqueUsers     Int?
+    maxProductCategories       Int?    // Number of Product Categories
+    maxFoundationProducts      Int?    // Number of foundation products Integration for recommendation
+    maxProductIntegrations     Int?    // Number of Products Integration for recommendation
+    isAddon            Boolean         @default(false)
+    addonPrice         Int?
+    
+    // Feature toggles (On/Off)
+    skincareRecommendationEnabled      Boolean @default(false)
+    skinScoresEnabled                  Boolean @default(false)
+    skinReportStorageEnabled           Boolean @default(false)
+    clientProfileStorageEnabled        Boolean @default(false)
+    faceReportStorageEnabled           Boolean @default(false)
+    makeupRecommendationEnabled        Boolean @default(false)
+    accessoriesRecommendationEnabled   Boolean @default(false)
+    perfumeRecommendationEnabled       Boolean @default(false)
+    completeLooksRecommendationEnabled Boolean @default(false)
+    reportGenerationEnabled            Boolean @default(false)
+    
+    plan         ServicePlan  @relation(fields: [planId], references: [id])
+    option       Option       @relation(fields: [optionId], references: [id])
+
+    @@unique([planId, optionId])
+}
+
+// Model untuk menghubungkan plan dengan variants
+model PlanVariant {
+    id           String       @id @default(uuid())
+    planId       String
+    variantId    String
+    isEnabled    Boolean      @default(true)
+    requestLimit Int?
+    isUnlimited  Boolean      @default(false)
+    value        String?
+    
+    // Tambahan untuk kontrol granular
+    maxSKUs            Int?
+    maxTryons          Int?
+    maxAnalysis        Int?
+    maxSimulations     Int?
+    maxSkinScans       Int?
+    maxFaceAnalysis    Int?
+    maxSimulatedFacialZones Int?
+    maxFacialSimulations    Int?
+    maxLicenses        Int?
+    maxRecommendations Int?
+    maxLooks           Int?
+    maxUniqueUsers     Int?
+    maxProductCategories       Int?    // Number of Product Categories
+    maxFoundationProducts      Int?    // Number of foundation products Integration for recommendation
+    maxProductIntegrations     Int?    // Number of Products Integration for recommendation
+    isAddon            Boolean         @default(false)
+    addonPrice         Int?
+    
+    // Feature toggles (On/Off)
+    skincareRecommendationEnabled      Boolean @default(false)
+    skinScoresEnabled                  Boolean @default(false)
+    skinReportStorageEnabled           Boolean @default(false)
+    clientProfileStorageEnabled        Boolean @default(false)
+    faceReportStorageEnabled           Boolean @default(false)
+    makeupRecommendationEnabled        Boolean @default(false)
+    accessoriesRecommendationEnabled   Boolean @default(false)
+    perfumeRecommendationEnabled       Boolean @default(false)
+    completeLooksRecommendationEnabled Boolean @default(false)
+    reportGenerationEnabled            Boolean @default(false)
+    
+    plan         ServicePlan  @relation(fields: [planId], references: [id])
+    variant      Variant      @relation(fields: [variantId], references: [id])
+
+    @@unique([planId, variantId])
+}
+
+model Subscription {
+    id           String             @id @default(uuid())
+    userId       String
+    teamId       String?            // Link ke team (nullable untuk individual subscription)
+    planId       String
+    status       SubscriptionStatus @default(ACTIVE)
+    startDate    DateTime
+    endDate      DateTime
+    currentUsage Int                @default(0)
+    requestLimit Int                @default(0)
+    createdAt    DateTime           @default(now())
+    
+    // Tambahan untuk tracking
+    currentSKUs        Int             @default(0)
+    currentTryons      Int             @default(0)
+    currentAnalysis    Int             @default(0)
+    currentSimulations Int             @default(0)
+    currentUniqueUsers Int             @default(0) // 👈 Tambahan untuk tracking unique users
+    lastResetDate      DateTime?       // untuk reset bulanan
+    nextResetDate      DateTime?       // untuk reset bulanan
+    lastUniqueUsersReset DateTime?     // 👈 Reset unique users per bulan
+    isTrial            Boolean         @default(false)
+    trialEndDate       DateTime?
+    goLiveDate         DateTime?       // untuk freemium cycle
+
+    user                 User                  @relation(fields: [userId], references: [id])
+    team                 Team?                 @relation("TeamSubscriptions", fields: [teamId], references: [id])
+    plan                 ServicePlan           @relation(fields: [planId], references: [id])
+    apiKey               ApiKey?
+    history              SubscriptionHistory[]
+    billing              Billing[]
+    featureUsages        FeatureUsage[] // Group level
+    categoryUsages       UserCategoryUsage[] // Category level
+    userFeatureUsages    UserFeatureUsage[] // Feature level
+    userSubFeatureUsages UserSubFeatureUsage[] // SubFeature level
+    userOptionUsages     UserOptionUsage[] // Option level
+    userVariantUsages    UserVariantUsage[] // Variant level
+    userAddons           UserAddon[]
+    usageLogs            UsageLog[] // Usage logging
+    dailyUsages          DailyUsage[] // Daily aggregated usage
+    conversionRates      ConversionRate[] // Conversion rate tracking
+    products             Product[] // Products catalog
+    customers            Customer[] // Customer data
+    reports              Report[] // Generated reports
+    scheduledReports     ScheduledReport[] // Scheduled reports
+
+}
+
+model SubscriptionHistory {
+    id             String             @id @default(uuid())
+    subscriptionId String
+    startDate      DateTime
+    endDate        DateTime
+    status         SubscriptionStatus
+    subscription   Subscription       @relation(fields: [subscriptionId], references: [id])
+}
+
+model ApiKey {
+    id             String       @id @default(uuid())
+    subscriptionId String       @unique
+    key            String       @unique
+    secret         String
+    createdAt      DateTime     @default(now())
+    subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+}
+
+model Billing {
+    id             String       @id @default(uuid())
+    userId         String
+    subscriptionId String
+    status         String?
+    amountPaid     Int
+    method         String
+    statusBilling  String?
+    paidAt         DateTime
+    invoiceUrl     String?
+    user           User         @relation(fields: [userId], references: [id])
+    subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+}
+
+// ===== ADD-ON SYSTEM =====
+
+model PlanAddon {
+    id          String   @id @default(uuid())
+    planId      String
+    name        String
+    key         String   @unique
+    price       Int
+    isEnabled   Boolean  @default(true)
+    createdAt   DateTime @default(now())
+    
+    plan        ServicePlan @relation(fields: [planId], references: [id])
+    userAddons  UserAddon[]
+}
+
+model UserAddon {
+    id             String   @id @default(uuid())
+    subscriptionId String
+    addonId        String
+    isEnabled      Boolean  @default(true)
+    purchasedAt    DateTime @default(now())
+    
+    subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+    addon          PlanAddon     @relation(fields: [addonId], references: [id])
+}
+
+// ===== FEATURE USAGE TRACKING =====
+
+model FeatureUsage {
+    id              String       @id @default(uuid())
+    subscriptionId  String
+    featureGroupKey String
+    usageCount      Int          @default(0)
+    limit           Int?         @default(0)
+    isEnabled       Boolean      @default(true)
+    lastResetDate   DateTime?    // Last time tokens were reset (monthly billing)
+    createdAt       DateTime     @default(now())
+    updatedAt       DateTime     @updatedAt
+    subscription    Subscription @relation(fields: [subscriptionId], references: [id])
+    group           FeatureGroup @relation(fields: [featureGroupKey], references: [key])
+
+    @@unique([subscriptionId, featureGroupKey])
+}
+
+model Product {
+    id              String   @id @default(uuid())
+    name            String
+    category        String
+    price           Float
+    stock           Int      @default(0)
+    sales           Int      @default(0)
+    rating          Float    @default(0)
+    tryOnRate       Float    @default(0) // Percentage of users who tried on this product
+    conversionRate  Float    @default(0) // Percentage of try-ons that resulted in sales
+    subscriptionId  String
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+
+    subscription    Subscription @relation(fields: [subscriptionId], references: [id])
+    usages          ProductUsage[]
+}
+
+model ProductUsage {
+    id         String   @id @default(uuid())
+    productId  String
+    customerId String
+    eventType  String // "try_on", "purchase", "view"
+    createdAt  DateTime @default(now())
+
+    product  Product  @relation(fields: [productId], references: [id])
+    customer Customer @relation(fields: [customerId], references: [id])
+}
+
+model Customer {
+    id              String   @id @default(uuid())
+    name            String
+    email           String
+    age             Int
+    gender          String
+    location        String
+    subscriptionId  String
+    totalSessions   Int      @default(0)
+    avgSessionDuration Int   @default(0) // in seconds
+    totalTryOns     Int      @default(0)
+    totalPurchases  Int      @default(0)
+    conversionRate  Float    @default(0)
+    lastActive      DateTime @default(now())
+    segment         String   @default("New User")
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+
+    subscription    Subscription @relation(fields: [subscriptionId], references: [id])
+    sessions        CustomerSession[]
+    productUsages   ProductUsage[]
+}
+
+model CustomerSession {
+    id          String   @id @default(uuid())
+    customerId  String
+    startTime   DateTime @default(now())
+    endTime     DateTime?
+    duration    Int?     // in seconds
+    pageViews   Int      @default(0)
+    tryOns      Int      @default(0)
+    purchases   Int      @default(0)
+
+    customer    Customer @relation(fields: [customerId], references: [id])
+}
+
+
+
+model Report {
+    id              String   @id @default(uuid())
+    name            String
+    type            String   // "Analytics", "Customer", "Product", "Technology"
+    date            String   // "Dec 2024", "Nov 2024", etc.
+    status          String   // "Ready", "Processing", "Failed"
+    size            String   // "2.4 MB", "1.8 MB", etc.
+    subscriptionId  String
+    fileUrl         String?  // URL to download the report
+    generatedAt     DateTime @default(now())
+    expiresAt       DateTime? // When the report expires
+    metadata        Json?    // Additional report data
+
+    subscription    Subscription @relation(fields: [subscriptionId], references: [id])
+}
+
+model ScheduledReport {
+    id              String   @id @default(uuid())
+    name            String
+    frequency       String   // "Weekly", "Monthly", "Quarterly"
+    nextRun         DateTime
+    subscriptionId  String
+    isActive        Boolean  @default(true)
+    lastRun         DateTime?
+    createdAt       DateTime @default(now())
+
+    subscription    Subscription @relation(fields: [subscriptionId], references: [id])
+}
+
+model SDK {
+    id              String   @id @default(uuid())
+    name            String
+    version         String
+    size            String   // "45 KB", "78 KB", etc.
+    downloads       String   // "12.4K", "8.2K", etc.
+    description     String
+    language        String   // "JavaScript", "React Native", "Node.js", "Python"
+    lastUpdated     String   // "2 days ago", "1 week ago", etc.
+    downloadUrl     String
+    documentationUrl String?
+    githubUrl       String?
+    isActive        Boolean  @default(true)
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+
+    // No subscription relation needed - SDKs are global
+}
+
+model CodeExample {
+    id          String   @id @default(uuid())
+    language    String   // "javascript", "react", "nodejs", "python"
+    title       String
+    code        String   @db.Text
+    description String?
+    isActive    Boolean  @default(true)
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    // No subscription relation needed - Code examples are global
+}
+
+model Documentation {
+    id          String   @id @default(uuid())
+    title       String
+    description String
+    url         String
+    category    String   // "Getting Started", "API Reference", "Best Practices"
+    isActive    Boolean  @default(true)
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    // No subscription relation needed - Documentation is global
+}
+
+// Model untuk user feature control
+model UserFeatureUsage {
+  id             String       @id @default(uuid())
+  subscriptionId String
+  featureKey     String
+  isEnabled      Boolean      @default(true)
+  usageCount     Int          @default(0)
+  limit          Int?         @default(0)
+  
+  // 👈 Tambahan untuk tracking granular
+  currentTryons      Int             @default(0)
+  currentSKUs        Int             @default(0)
+  currentUniqueUsers Int             @default(0)
+  maxTryons          Int?
+  maxSKUs            Int?
+  maxUniqueUsers     Int?
+  
+  createdAt      DateTime     @default(now())
+
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  feature        Feature      @relation(fields: [featureKey], references: [key])
+
+  @@unique([subscriptionId, featureKey])
+}
+
+// Model untuk user sub-feature control
+model UserSubFeatureUsage {
+  id             String       @id @default(uuid())
+  subscriptionId String
+  subFeatureKey  String
+  isEnabled      Boolean      @default(true)
+  usageCount     Int          @default(0)
+  limit          Int?         @default(0)
+  
+  // 👈 Tambahan untuk tracking granular
+  currentTryons      Int             @default(0)
+  currentSKUs        Int             @default(0)
+  currentUniqueUsers Int             @default(0)
+  maxTryons          Int?
+  maxSKUs            Int?
+  maxUniqueUsers     Int?
+  
+  createdAt      DateTime     @default(now())
+
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  subFeature     SubFeature   @relation(fields: [subFeatureKey], references: [key])
+
+  @@unique([subscriptionId, subFeatureKey])
+}
+
+// Model untuk user option control
+model UserOptionUsage {
+  id             String       @id @default(uuid())
+  subscriptionId String
+  optionKey      String
+  isEnabled      Boolean      @default(true)
+  usageCount     Int          @default(0)
+  limit          Int?         @default(0)
+  
+  // 👈 Tambahan untuk tracking granular
+  currentTryons      Int             @default(0)
+  currentSKUs        Int             @default(0)
+  currentUniqueUsers Int             @default(0)
+  maxTryons          Int?
+  maxSKUs            Int?
+  maxUniqueUsers     Int?
+  
+  createdAt      DateTime     @default(now())
+
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  option         Option       @relation(fields: [optionKey], references: [key])
+
+  @@unique([subscriptionId, optionKey])
+}
+
+// Model untuk user variant control
+model UserVariantUsage {
+  id             String       @id @default(uuid())
+  subscriptionId String
+  variantKey     String
+  isEnabled      Boolean      @default(true)
+  usageCount     Int          @default(0)
+  limit          Int?         @default(0)
+  
+  // 👈 Tambahan untuk tracking granular
+  currentTryons      Int             @default(0)
+  currentSKUs        Int             @default(0)
+  currentUniqueUsers Int             @default(0)
+  maxTryons          Int?
+  maxSKUs            Int?
+  maxUniqueUsers     Int?
+  
+  createdAt      DateTime     @default(now())
+
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  variant        Variant      @relation(fields: [variantKey], references: [key])
+
+  @@unique([subscriptionId, variantKey])
+}
+
+// Update model UserCategoryUsage
+model UserCategoryUsage {
+  id             String            @id @default(uuid())
+  subscriptionId String
+  categoryKey    String
+  isEnabled      Boolean           @default(true)
+  usageCount     Int               @default(0)
+  limit          Int?              @default(0)
+  createdAt      DateTime          @default(now())
+
+  subscription   Subscription      @relation(fields: [subscriptionId], references: [id])
+  category       FeatureCategory   @relation(fields: [categoryKey], references: [key])
+
+  @@unique([subscriptionId, categoryKey])
+}
+
+// ===== USAGE LOGGING SYSTEM =====
+
+// Model untuk log setiap API call dengan timestamp
+model UsageLog {
+    id              String   @id @default(uuid())
+    subscriptionId  String
+    featureGroupKey String
+    featureKey      String?
+    categoryKey     String?
+    usageCount      Int      @default(1)
+    usageDate       DateTime @default(now())
+    createdAt       DateTime @default(now())
+    
+    // Additional tracking data
+    ipAddress       String?
+    userAgent       String?
+    endpoint        String?
+    responseTime    Int?     // in milliseconds
+    statusCode      Int?
+    errorMessage    String?
+    
+    // Device type tracking
+    deviceType      String?  // "mobile", "desktop", "tablet"
+    country         String?  // Geographic data
+    city            String?
+    
+    subscription    Subscription @relation(fields: [subscriptionId], references: [id])
+    group           FeatureGroup @relation(fields: [featureGroupKey], references: [key])
+    feature         Feature?     @relation(fields: [featureKey], references: [key])
+    category        FeatureCategory? @relation(fields: [categoryKey], references: [key])
+    
+    @@index([subscriptionId, usageDate])
+    @@index([featureGroupKey, usageDate])
+}
+
+// Model untuk daily aggregated usage (untuk performance optimization)
+model DailyUsage {
+    id              String   @id @default(uuid())
+    subscriptionId  String
+    featureGroupKey String
+    usageDate       DateTime
+    totalUsage      Int      @default(0)
+    uniqueUsers     Int      @default(0)
+    avgResponseTime Int?     // average response time in milliseconds
+    errorCount      Int      @default(0)
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+    
+    subscription    Subscription @relation(fields: [subscriptionId], references: [id])
+    group           FeatureGroup @relation(fields: [featureGroupKey], references: [key])
+    
+    @@unique([subscriptionId, featureGroupKey, usageDate])
+    @@index([subscriptionId, usageDate])
+    @@index([featureGroupKey, usageDate])
+}
+
+model ConversionRate {
+    id              String   @id @default(uuid())
+    subscriptionId  String
+    featureGroupKey String
+    conversionDate  DateTime
+    totalUsers      Int      @default(0) // Jumlah user yang menggunakan technology
+    totalBuyers     Int      @default(0) // Jumlah pembeli yang menggunakan technology
+    conversionRate  Float    @default(0) // CR = (totalBuyers / totalUsers) * 100
+    totalUsage      Int      @default(0) // Total usage pada hari tersebut
+    uniqueUsers     Int      @default(0) // Unique users pada hari tersebut
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+    
+    subscription    Subscription @relation(fields: [subscriptionId], references: [id])
+    group           FeatureGroup @relation(fields: [featureGroupKey], references: [key])
+    
+    @@unique([subscriptionId, featureGroupKey, conversionDate])
+    @@index([subscriptionId, conversionDate])
+    @@index([featureGroupKey, conversionDate])
+}
+
+// ===== Support Ticketing System =====
+
+model SupportTicket {
+    id                String         @id @default(uuid())
+    userId            String
+    subject           String
+    status            TicketStatus   @default(OPEN)
+    priority          Priority       @default(MEDIUM)
+    category          TicketCategory @default(OTHER)
+    isEscalated       Boolean        @default(false)
+    escalatedAt       DateTime?
+    firstResponseAt   DateTime?
+    createdAt         DateTime       @default(now())
+    updatedAt         DateTime       @updatedAt
+    closedAt          DateTime?
+    archived          Boolean        @default(false)
+    cancelled         Boolean        @default(false) // <--- tiket dibatalkan
+    cancelledBy       String? // userId yang membatalkan
+    cancelledAt       DateTime? // waktu cancel
+    cancelledReason   String? // alasan cancel
+    // Read status tracking
+    lastReadByUser    DateTime? // Kapan terakhir kali user membaca tiket
+    lastReadByAdmin   DateTime? // Kapan terakhir kali admin membaca tiket
+    hasUnreadMessages Boolean        @default(false) // Apakah ada pesan yang belum dibaca
+
+    user     User             @relation(fields: [userId], references: [id])
+    messages SupportMessage[]
+}
+
+model SupportMessage {
+    id         String           @id @default(uuid())
+    ticketId   String
+    senderId   String
+    senderType TicketSenderType // USER atau ADMIN
+    message    String
+    createdAt  DateTime         @default(now())
+
+    // Read status tracking
+    readByUser  DateTime? // Kapan user membaca pesan ini
+    readByAdmin DateTime? // Kapan admin membaca pesan ini
+
+    attachmentUrl String? // URL file/gambar yang diupload
+
+    ticket SupportTicket @relation(fields: [ticketId], references: [id])
+    sender User          @relation("UserSupportMessages", fields: [senderId], references: [id])
+}
+
+// ===== TEAM & ROLE-BASED ACCESS =====
+
+model Team {
+    id          String   @id @default(uuid())
+    name        String
+    slug        String   @unique
+    description String?
+    brandId     String?
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    // Team subscription info
+    subscriptionId String?           // Primary subscription for this team
+    maxMembers     Int?              // Max members allowed (based on plan)
+    isActive       Boolean           @default(true)
+
+    brand           Brand?           @relation("TeamBrands", fields: [brandId], references: [id])
+    subscriptions   Subscription[]   @relation("TeamSubscriptions") // One-to-many relation
+    members         TeamUser[]       @relation("TeamMembers")
+    invitations     TeamInvitation[]
+    permissions     Permission[]
+    userPermissions UserPermission[] // 👈 User permissions for this team
+    auditLogs       AuditLog[]
+    brands          Brand[]          @relation("BrandTeam") // 👈 Opposite relation for Brand.team
+}
+
+model TeamUser {
+    id       String   @id @default(uuid())
+    teamId   String
+    userId   String
+    role     TeamRole @default(VIEWER)
+    joinedAt DateTime @default(now())
+
+    // Additional team member info
+    invitedBy    String?   // User ID who invited this member
+    invitedAt    DateTime? // When invitation was sent
+    acceptedAt   DateTime? // When invitation was accepted
+    isActive     Boolean   @default(true)
+    lastActiveAt DateTime? // Last time member was active
+
+    team Team @relation("TeamMembers", fields: [teamId], references: [id])
+    user User @relation("UserTeams", fields: [userId], references: [id])
+    invitedByUser User? @relation("TeamUserInvitedBy", fields: [invitedBy], references: [id])
+
+    @@unique([teamId, userId])
+    @@index([teamId])
+    @@index([userId])
+    @@index([isActive])
+}
+
+model TeamInvitation {
+    id        String   @id @default(uuid())
+    teamId    String
+    email     String
+    role      TeamRole @default(VIEWER)
+    token     String   @unique
+    invitedBy String   // User ID who sent invitation
+    status    InvitationStatus @default(PENDING)
+    expiresAt DateTime
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    // Relations
+    team      Team @relation(fields: [teamId], references: [id])
+    inviter   User @relation(fields: [invitedBy], references: [id])
+
+    @@unique([teamId, email])
+    @@index([email])
+    @@index([token])
+    @@index([status])
+}
+
+// ===== AUDIT LOG =====
+
+model AuditLog {
+    id          String       @id @default(uuid())
+    userId      String?
+    teamId      String?
+    brandId     String?      // Brand ID for API call tracking
+    action      String
+    description String?
+    ipAddress   String?
+    userAgent   String?
+    type        AuditLogType @default(OTHER)
+    timeResponse Int?        // Response time in milliseconds (nullable)
+    status      String?      // HTTP status code or custom status (nullable)
+    endpoint    String?      // API endpoint path (nullable)
+    method      String?      // HTTP method (nullable)
+    createdAt   DateTime     @default(now())
+
+    user User? @relation(fields: [userId], references: [id])
+    team Team? @relation(fields: [teamId], references: [id])
+    brand Brand? @relation(fields: [brandId], references: [id])
+}
+
+// ===== API ENDPOINTS =====
+
+model ApiEndpoint {
+    id          String   @id @default(uuid())
+    name        String   // Human readable name
+    endpoint    String   // API path (e.g., "/api/brand-detail")
+    method      String   // HTTP method (GET, POST, PUT, DELETE)
+    category    String   // Category grouping (e.g., "Brand Management", "Usage Management")
+    description String?  // Detailed description
+    isActive    Boolean  @default(true)
+    requiresAuth Boolean @default(true) // Whether API key authentication is required
+    rateLimit   Int?     // Rate limit per minute (nullable for unlimited)
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    @@unique([endpoint, method])
+    @@index([category])
+    @@index([isActive])
+}
+
+// ===== GRANULAR PERMISSION =====
+model Permission {
+    id        String   @id @default(uuid())
+    teamId    String
+    userId    String
+    key       String // contoh: "EDIT_PRODUCT", "VIEW_BILLING"
+    granted   Boolean  @default(true)
+    createdAt DateTime @default(now())
+
+    team Team @relation(fields: [teamId], references: [id])
+    user User @relation(fields: [userId], references: [id])
+
+    @@unique([teamId, userId, key])
+}
+
+// ===== ADMIN PERMISSIONS =====
+model AdminPermission {
+    id        String   @id @default(uuid())
+    userId    String
+    permissionType AdminPermissionType
+    granted   Boolean  @default(false)
+    grantedBy String?  // ID admin yang memberikan permission
+    grantedAt DateTime @default(now())
+    expiresAt DateTime? // Optional expiration date
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    // Relations
+    user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    grantedByUser User? @relation("AdminPermissionGrantedBy", fields: [grantedBy], references: [id])
+
+    @@unique([userId, permissionType])
+    @@index([userId])
+    @@index([permissionType])
+}
+
+// ===== USER PERMISSIONS (Team-based) =====
+model UserPermission {
+    id        String   @id @default(uuid())
+    userId    String
+    teamId    String
+    permissionType UserPermissionType
+    granted   Boolean  @default(false)
+    grantedBy String?  // ID admin yang memberikan permission
+    grantedAt DateTime @default(now())
+    expiresAt DateTime? // Optional expiration date
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    // Relations
+    user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+    grantedByUser User? @relation("UserPermissionGrantedBy", fields: [grantedBy], references: [id])
+
+    @@unique([userId, teamId, permissionType])
+    @@index([userId])
+    @@index([teamId])
+    @@index([permissionType])
+}
+
+model UserIntegration {
+    id          String   @id @default(uuid())
+    userId      String
+    integrationName String // e.g., "Shopify", "Google Analytics", "Mailchimp"
+    isConnected Boolean  @default(false)
+    apiKey      String?
+    secretKey   String?
+    metadata    Json?    // Additional integration-specific data
+    connectedAt DateTime?
+    disconnectedAt DateTime?
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@unique([userId, integrationName])
+    @@index([userId])
+    @@index([integrationName])
+}
+
+model PermissionKey {
+    key    String   @id
+    label  String
+    group  String
+    action String
+    roles  String[]
+}
+
+model TwoFactorToken {
+    id        String   @id @default(uuid())
+    userId    String
+    otp       String // kode OTP 6 digit
+    expires   DateTime
+    createdAt DateTime @default(now())
+
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@index([userId])
+}
+
+model SsoProviderSetting {
+    id           String   @id @default(uuid())
+    provider     String // contoh: "google", "microsoft", dst
+    clientId     String
+    clientSecret String
+    isEnabled    Boolean  @default(false)
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    @@unique([provider])
+}
+
+model SecurityConfiguration {
+    id                           String   @id @default(uuid())
+    enforce2FA                   Boolean  @default(false)
+    apiRateLimit                 Boolean  @default(false)
+    suspiciousActivityMonitoring Boolean  @default(false)
+    ipWhitelisting               Boolean  @default(false)
+    createdAt                    DateTime @default(now())
+    updatedAt                    DateTime @updatedAt
+}
+
+model IpWhitelist {
+    id          String   @id @default(uuid())
+    ipAddress   String
+    description String?
+    enabled     Boolean  @default(true)
+    userId      String?
+    brandId     String?
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    user  User?  @relation(fields: [userId], references: [id])
+    brand Brand? @relation(fields: [brandId], references: [id])
+}
+
+// ===== COMMON TECHNOLOGY SETTINGS =====
+model CommonTechnologySettings {
+    id                    String   @id @default(uuid())
+    numberOfAdminAccounts String   @default("unlimited") // "1", "1-5", "1-10", "1-50", "unlimited"
+    documentCenter        String?  // URL to document center
+    webBrowserSupport     String?  // e.g., "Chrome, Firefox, Safari"
+    emailSupport          String?  // e.g., "support@example.com"
+    supportedLanguages    String   @default("english_arabic") // "english_only", "arabic_only", "english_arabic"
+    
+    // Feature toggles
+    businessInsights      Boolean  @default(true)
+    beforeAndAfter        Boolean  @default(true)
+    uploadImage           Boolean  @default(true)
+    uploadVideo           Boolean  @default(true)
+    uploadModel           Boolean  @default(true)
+    shareImage            Boolean  @default(true)
+    resetOption           Boolean  @default(true)
+    shareVideo            Boolean  @default(true)
+    videoRecording        Boolean  @default(true)
+    rotateCamera          Boolean  @default(true)
+    
+    // Metadata
+    updatedByUserId       String?
+    createdAt             DateTime @default(now())
+    updatedAt             DateTime @updatedAt
+
+    // Relations
+    updatedByUser         User?    @relation(fields: [updatedByUserId], references: [id])
+
+    @@index([updatedByUserId])
+}
+
+// ===== PLATFORM SETTINGS =====
+
+model PlatformLocalization {
+    id              String   @id @default(uuid())
+    defaultLanguage String   @default("en") // "en", "id", "es", "fr", "de", "ja", "ko", "ar"
+    timezone        String   @default("utc") // "utc", "asia/jakarta", "america/new_york", "europe/london", "asia/tokyo"
+    enableRTL       Boolean  @default(false)
+    
+    // Metadata
+    updatedByUserId String?
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+
+    // Relations
+    updatedByUser   User?    @relation(fields: [updatedByUserId], references: [id])
+
+    @@index([updatedByUserId])
+}
+
+model PlatformBranding {
+    id                String   @id @default(uuid())
+    platformName      String   @default("Novagates")
+    supportEmail      String   @default("support@novagates.com")
+    logoUrl           String?
+    enableWhiteLabel  Boolean  @default(false)
+    
+    // Metadata
+    updatedByUserId   String?
+    createdAt         DateTime @default(now())
+    updatedAt         DateTime @updatedAt
+
+    // Relations
+    updatedByUser     User?    @relation(fields: [updatedByUserId], references: [id])
+
+    @@index([updatedByUserId])
+}
+
+model PlatformNotifications {
+    id                String   @id @default(uuid())
+    emailNotifications Boolean @default(true)
+    smsNotifications   Boolean @default(false)
+    pushNotifications  Boolean @default(true)
+    webhookAlerts      Boolean @default(true)
+    
+    // Metadata
+    updatedByUserId   String?
+    createdAt         DateTime @default(now())
+    updatedAt         DateTime @updatedAt
+
+    // Relations
+    updatedByUser     User?    @relation(fields: [updatedByUserId], references: [id])
+
+    @@index([updatedByUserId])
+}
+
+// ===== USER NOTIFICATIONS =====
+
+enum NotificationType {
+    SUCCESS
+    WARNING
+    ERROR
+    INFO
+}
+
+enum NotificationCategory {
+    API_ALERT
+    USAGE_ALERT
+    BILLING_ALERT
+    SECURITY_ALERT
+    PRODUCT_UPDATE
+    MARKETING
+    SYSTEM
+}
+
+model Notification {
+    id          String             @id @default(uuid())
+    userId      String
+    type        NotificationType
+    category    NotificationCategory
+    title       String
+    message     String
+    read        Boolean            @default(false)
+    readAt      DateTime?
+    createdAt   DateTime           @default(now())
+    updatedAt   DateTime           @updatedAt
+
+    // Relations
+    user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@index([userId])
+    @@index([read])
+    @@index([createdAt])
+}
+
+// ===== CONTACT FORM =====
+
+enum ContactInquiryType {
+    PRICING
+    DEMO
+    INTEGRATION
+    WHITE_LABEL
+    TAILORED
+    CONSULTATION
+    BUSINESS
+    OTHER
+}
+
+enum ContactStatus {
+    NEW
+    IN_PROGRESS
+    RESPONDED
+    CLOSED
+}
+
+model Contact {
+    id          String              @id @default(uuid())
+    email       String
+    phone       String
+    countryCode String
+    inquiry     ContactInquiryType
+    companyName String
+    message     String              @db.Text
+    status      ContactStatus       @default(NEW)
+    
+    // Additional metadata
+    ipAddress   String?
+    userAgent   String?
+    source      String?             @default("website")
+    
+    // Timestamps
+    createdAt   DateTime            @default(now())
+    updatedAt   DateTime            @updatedAt
+    respondedAt DateTime?
+    closedAt    DateTime?
+    
+    // Admin response
+    adminNotes  String?             @db.Text
+    response    String?             @db.Text
+    respondedBy String?
+    
+    // Relations
+    responder   User?               @relation("ContactResponder", fields: [respondedBy], references: [id])
+    
+    @@index([email])
+    @@index([status])
+    @@index([inquiry])
+    @@index([createdAt])
+    @@index([respondedBy])
+}
